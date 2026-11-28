@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Download, Plus, Search, Trash2, Upload } from 'lucide-react'
+import { Download, Plus, Search } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
 import { generateMockQuestions } from '../../services/mock/examService'
 import { ExamQRCode } from '../../components/layout/AppShell'
@@ -20,14 +20,11 @@ export function WorkspacePage({ page }) {
   const [searchParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('all')
-  const [message, setMessage] = useState('')
   const myExams = data.exams.filter((exam) => user.role === 'teacher' ? exam.ownerId === user.id : data.users.find((u) => u.id === exam.ownerId)?.role === 'teacher')
-  const myLectures = data.lectures.filter((lecture) => lecture.ownerId === user.id || (user.role === 'student' && lecture.ownerId === 'teacher-demo'))
-  const notice = (text) => { update((d) => ({ ...d, notifications: addNotice(d.notifications, user.id, text) })); setMessage(text) }
+  const notice = (text) => update((d) => ({ ...d, notifications: addNotice(d.notifications, user.id, text) }))
 
-  if (page === 'teacher-dashboard') return <TeacherDashboard data={data} exams={myExams} lectures={myLectures} navigate={navigate} />
-  if (page === 'lectures') return <LecturesPage data={data} lectures={myLectures} user={user} update={update} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} />
-  if (page === 'create') return <CreateExam data={data} lectures={myLectures} user={user} update={update} navigate={navigate} />
+  if (page === 'teacher-dashboard') return <TeacherDashboard data={data} exams={myExams} navigate={navigate} />
+  if (page === 'create') return <CreateExam user={user} update={update} navigate={navigate} />
   if (page === 'exams') return <ExamsPage exams={myExams} data={data} update={update} navigate={navigate} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} />
   if (page === 'preview') return <ExamPreview exam={myExams.find((item) => item.id === params.examId)} navigate={navigate} />
   if (page === 'host') return <HostPage exams={myExams} data={data} update={update} initialExamId={params.examId} />
@@ -43,68 +40,55 @@ export function WorkspacePage({ page }) {
   return <Empty>Page not found.</Empty>
 }
 
-function TeacherDashboard({ data, exams, lectures, navigate }) {
+function TeacherDashboard({ data, exams, navigate }) {
   const completed = exams.filter((e) => e.status === 'completed')
   const attempts = data.attempts.filter((a) => exams.some((e) => e.id === a.examId))
   const avg = attempts.length ? Math.round(attempts.reduce((sum, a) => sum + (a.total ? a.score / a.total * 100 : 0), 0) / attempts.length) : 0
-  return <><PageTitle title="Teacher dashboard" detail="A quick view of your teaching activity." /><StatCards items={[["Lectures uploaded", lectures.length, 'Demo library'], ['Exams created', exams.length, `${exams.filter((e) => e.status === 'draft').length} drafts`], ['Student participations', attempts.length, 'Across your exams'], ['Average performance', `${avg}%`, 'Based on saved results']]} />
-    <section className="panel"><h3>Quick actions</h3><div className="action-row"><button className="primary-button" onClick={() => navigate('/teacher/lectures')}>Upload lecture</button><button className="secondary-button" onClick={() => navigate('/teacher/create')}>Create exam</button><button className="secondary-button" onClick={() => navigate('/teacher/exams')}>View all exams</button><button className="secondary-button" onClick={() => navigate('/teacher/results')}>View results</button></div></section>
-    <div className="two-columns"><section className="panel"><h3>Recent exams</h3>{exams.slice(0, 4).map((e) => <div className="list-row" key={e.id}><span><b>{e.title}</b><small>{dateText(e.createdAt)}</small></span><span className={`status-tag ${e.status}`}>{e.status}</span></div>)}{!exams.length && <Empty>Create an exam to get started.</Empty>}</section><section className="panel"><h3>Recent lecture uploads</h3>{lectures.slice(0, 4).map((l) => <div className="list-row" key={l.id}><span><b>{l.name}</b><small>{l.type} · {dateText(l.date)}</small></span><span className="status-tag published">{l.status}</span></div>)}{!lectures.length && <Empty>No lectures uploaded yet.</Empty>}</section></div>
+  return <><PageTitle title="Teacher dashboard" detail="A quick view of your teaching activity." /><StatCards items={[["Exams created", exams.length, `${exams.filter((e) => e.status === 'draft').length} drafts`], ['Student participations', attempts.length, 'Across your exams'], ['Average performance', `${avg}%`, 'Based on saved results'], ['Active exams', exams.filter((e) => e.status === 'active').length, 'Currently running']]} />
+    <section className="panel"><h3>Quick actions</h3><div className="action-row"><button className="primary-button" onClick={() => navigate('/teacher/create')}>Create exam</button><button className="secondary-button" onClick={() => navigate('/teacher/exams')}>View all exams</button><button className="secondary-button" onClick={() => navigate('/teacher/results')}>View results</button></div></section>
+    <section className="panel"><h3>Recent exams</h3>{exams.slice(0, 4).map((e) => <div className="list-row" key={e.id}><span><b>{e.title}</b><small>{dateText(e.createdAt)}</small></span><span className={`status-tag ${e.status}`}>{e.status}</span></div>)}{!exams.length && <Empty>Create an exam to get started.</Empty>}</section>
     <section className="panel"><h3>Upcoming or active examinations</h3>{exams.filter((e) => ['published', 'active'].includes(e.status)).map((e) => <div className="list-row" key={e.id}><span><b>{e.title}</b><small>Code {e.code || 'generated when published'}</small></span><button className="secondary-button" onClick={() => navigate(`/teacher/host/${e.id}`)}>Open hosting</button></div>)}{!exams.some((e) => ['published', 'active'].includes(e.status)) && <Empty>No active examinations.</Empty>}</section>
   </>
 }
 
-function LecturesPage({ data, lectures, user, update, query, setQuery, filter, setFilter }) {
-  const [detail, setDetail] = useState(null)
-  const upload = (event) => {
-    const files = Array.from(event.target.files || []); event.target.value = ''
-    const supported = ['pdf', 'pptx', 'docx']; const additions = []
-    for (const file of files) {
-      const extension = file.name.split('.').pop().toLowerCase()
-      if (!supported.includes(extension)) { window.alert(`${file.name}: choose a PDF, PPTX or DOCX file.`); continue }
-      if (file.size > 20 * 1024 * 1024) { window.alert(`${file.name}: file must be 20 MB or smaller.`); continue }
-      additions.push({ id: makeId(), ownerId: user.id, name: file.name, type: extension.toUpperCase(), size: file.size, date: new Date().toISOString(), status: 'Metadata saved' })
-    }
-    if (additions.length) update((d) => ({ ...d, lectures: [...d.lectures, ...additions] }))
-  }
-  const visible = lectures.filter((l) => l.name.toLowerCase().includes(query.toLowerCase()) && (['all', 'today', 'week'].includes(filter) ? filter === 'all' || (Date.now() - new Date(l.date).getTime()) <= (filter === 'today' ? 86400000 : 604800000) : l.type === filter))
-  return <><PageTitle title="Lecture management" detail="The demo stores file details in this browser. Files are not sent to a server." actions={<label className="primary-button file-button"><Upload size={16} /> Upload lecture<input type="file" accept=".pdf,.pptx,.docx" multiple onChange={upload} /></label>} />
-    <section className="panel"><div className="toolbar"><label className="search-box"><Search size={16} /><input placeholder="Search lectures" value={query} onChange={(e) => setQuery(e.target.value)} /></label><select value={filter} onChange={(e) => setFilter(e.target.value)}><option value="all">All uploads</option><option value="today">Uploaded in last day</option><option value="week">Uploaded in last 7 days</option>{['PDF', 'PPTX', 'DOCX'].map((x) => <option key={x}>{x}</option>)}</select></div>
-      {visible.length ? <div className="table-wrap"><table><thead><tr><th>File</th><th>Type</th><th>Size</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>{visible.map((l) => <tr key={l.id}><td>{l.name}</td><td>{l.type}</td><td>{(l.size / 1024 / 1024).toFixed(2)} MB</td><td>{dateText(l.date)}</td><td>{l.status}</td><td><button className="text-button" onClick={() => setDetail(l)}>Details</button> <button className="text-button danger" onClick={() => { if (window.confirm(`Delete ${l.name}?`)) update((d) => ({ ...d, lectures: d.lectures.filter((x) => x.id !== l.id) })) }}><Trash2 size={14} /></button></td></tr>)}</tbody></table></div> : <Empty>No lectures match. Upload a PDF, PPTX or DOCX file to begin.</Empty>}</section>
-    {detail && <Modal title="Lecture details" close={() => setDetail(null)}><p><b>{detail.name}</b></p><p>{detail.type} · {(detail.size / 1024 / 1024).toFixed(2)} MB</p><p>Added {dateText(detail.date)}</p><p>Status: {detail.status}</p></Modal>}
-  </>
-}
-
-function CreateExam({ data, lectures, user, update, navigate }) {
+function CreateExam({ user, update, navigate }) {
   const [step, setStep] = useState(1)
-  const [lectureId, setLectureId] = useState('')
+  const [resource, setResource] = useState(null)
   const [counts, setCounts] = useState({ 'Multiple Choice': 2, 'True or False': 1, 'Short Answer': 0, 'Fill in the Blank': 0 })
   const [difficulty, setDifficulty] = useState('Medium')
   const [marks, setMarks] = useState({ 'Multiple Choice': 1, 'True or False': 1, 'Short Answer': 2, 'Fill in the Blank': 1 })
   const [questions, setQuestions] = useState([])
   const [draft, setDraft] = useState({ title: '', description: '', duration: 30, attempts: 1, startAt: '', endAt: '', instructions: '' })
   const [error, setError] = useState('')
-  const selectedLecture = lectures.find((l) => l.id === lectureId)
+  const selectResource = (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    const extension = file.name.split('.').pop().toLowerCase()
+    if (!['pdf', 'pptx', 'docx'].includes(extension)) { setResource(null); setError('Choose a PDF, PPTX or DOCX resource.'); return }
+    if (file.size > 20 * 1024 * 1024) { setResource(null); setError('The selected file must be 20 MB or smaller.'); return }
+    setError(''); setResource(file)
+  }
   const totalMarks = questions.reduce((sum, q) => sum + Number(q.marks || 0), 0)
   const proceed = () => {
     setError('')
-    if (step === 1 && !selectedLecture) return setError('Select an uploaded lecture first.')
+    if (step === 1 && !resource) return setError('Select a PDF, PPTX or DOCX resource to continue.')
     if (step === 2 && !Object.values(counts).some((count) => Number(count) > 0)) return setError('Choose at least one question.')
     if (step === 3 && (!draft.title.trim() || !draft.duration || Number(draft.duration) < 1)) return setError('Enter an exam title and a valid duration.')
     if (step === 2) setQuestions(generateMockQuestions(counts, marks, difficulty))
     setStep((v) => Math.min(4, v + 1))
   }
   const saveExam = (status) => {
-    const exam = { ...draft, duration: Number(draft.duration), attempts: Number(draft.attempts), id: makeId(), ownerId: user.id, lectureId, questions, status, code: status === 'published' ? `LG${Math.random().toString(36).slice(2, 6).toUpperCase()}` : '', createdAt: new Date().toISOString(), started: false, resultsPublished: false }
+    const exam = { ...draft, duration: Number(draft.duration), attempts: Number(draft.attempts), id: makeId(), ownerId: user.id, questions, status, code: status === 'published' ? `LG${Math.random().toString(36).slice(2, 6).toUpperCase()}` : '', createdAt: new Date().toISOString(), started: false, resultsPublished: false }
     update((d) => ({ ...d, exams: [exam, ...d.exams] })); navigate(`/teacher/preview/${exam.id}`)
   }
-  return <><PageTitle title="Create examination" detail={`Step ${step} of 4 · ${['Select lecture', 'Configure questions', 'Exam settings', 'Review'][step - 1]}`} />
-    <div className="stepper">{['Lecture', 'Questions', 'Settings', 'Review'].map((s, i) => <button className={step === i + 1 ? 'current' : step > i + 1 ? 'done' : ''} onClick={() => step > i + 1 && setStep(i + 1)} key={s}>{i + 1}. {s}</button>)}</div>
+  return <><PageTitle title="Create examination" detail={`Step ${step} of 4 · ${['Add resource', 'Configure questions', 'Exam settings', 'Review'][step - 1]}`} />
+    <div className="stepper">{['Resource', 'Questions', 'Settings', 'Review'].map((s, i) => <button className={step === i + 1 ? 'current' : step > i + 1 ? 'done' : ''} onClick={() => step > i + 1 && setStep(i + 1)} key={s}>{i + 1}. {s}</button>)}</div>
     <section className="panel workflow-panel">
-      {step === 1 && <><h3>Choose a lecture</h3><p className="muted">Select a lecture to base the practice questions on.</p>{lectures.length ? <div className="choice-list">{lectures.map((l) => <label className={`choice-card ${lectureId === l.id ? 'chosen' : ''}`} key={l.id}><input type="radio" name="lecture" checked={lectureId === l.id} onChange={() => setLectureId(l.id)} /><span><b>{l.name}</b><small>{l.type} · {(l.size / 1024 / 1024).toFixed(2)} MB · {l.status}</small></span></label>)}</div> : <Empty>Upload a lecture before creating an exam. <Link to="/teacher/lectures">Go to lectures</Link></Empty>}</>}
+      {step === 1 && <><h3>Add a learning resource</h3><p className="muted">Choose a PDF, PPTX, or DOCX for this exam. The file stays temporary in this page and is never saved in LearnGap demo data.</p><label className="resource-picker">Select resource<input type="file" accept=".pdf,.pptx,.docx" onChange={selectResource} /></label>{resource && <div className="selected-resource"><b>{resource.name}</b><span>{(resource.size / 1024 / 1024).toFixed(2)} MB · Selected for this exam only</span><button className="text-button danger" type="button" onClick={() => setResource(null)}>Remove resource</button></div>}<p className="muted">Question generation is simulated with local examples and does not extract content from the selected file yet.</p></>}
       {step === 2 && <><h3>Configure questions</h3><label className="field-inline">Difficulty <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>{['Easy', 'Medium', 'Hard'].map((x) => <option key={x}>{x}</option>)}</select></label><div className="table-wrap"><table><thead><tr><th>Question type</th><th>Count</th><th>Marks each</th></tr></thead><tbody>{Object.keys(counts).map((type) => <tr key={type}><td>{type}</td><td><input className="small-input" type="number" min="0" max="20" value={counts[type]} onChange={(e) => setCounts({ ...counts, [type]: Math.min(20, Number(e.target.value)) })} /></td><td><input className="small-input" type="number" min="1" value={marks[type]} onChange={(e) => setMarks({ ...marks, [type]: Number(e.target.value) })} /></td></tr>)}</tbody></table></div><p className="muted">Questions are generated from a local demo question bank.</p></>}
       {step === 3 && <><h3>Exam settings</h3><div className="form-grid"><label>Exam title<input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} required /></label><label>Duration (minutes)<input type="number" min="1" value={draft.duration} onChange={(e) => setDraft({ ...draft, duration: e.target.value })} /></label><label>Description<textarea value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></label><label>Number of attempts<input type="number" min="1" max="5" value={draft.attempts} onChange={(e) => setDraft({ ...draft, attempts: e.target.value })} /></label><label>Available from<input type="datetime-local" value={draft.startAt} onChange={(e) => setDraft({ ...draft, startAt: e.target.value })} /></label><label>Available until<input type="datetime-local" value={draft.endAt} onChange={(e) => setDraft({ ...draft, endAt: e.target.value })} /></label><label className="span-two">Instructions (optional)<textarea value={draft.instructions} onChange={(e) => setDraft({ ...draft, instructions: e.target.value })} /></label></div></>}
-      {step === 4 && <><h3>Review your examination</h3><div className="review-grid"><div><small>LECTURE</small><b>{selectedLecture?.name}</b></div><div><small>QUESTION COUNT</small><b>{questions.length}</b></div><div><small>TOTAL MARKS</small><b>{totalMarks}</b></div><div><small>DIFFICULTY</small><b>{difficulty}</b></div><div><small>DURATION</small><b>{draft.duration} minutes</b></div><div><small>ATTEMPTS</small><b>{draft.attempts}</b></div></div><p><b>{draft.title}</b> — {draft.description || 'No description provided.'}</p><div className="button-row"><button className="secondary-button" onClick={() => saveExam('draft')}>Save as draft</button><button className="primary-button" onClick={() => saveExam('published')}>Save and publish</button></div></>}
+      {step === 4 && <><h3>Review your examination</h3><div className="review-grid"><div><small>RESOURCE FOR THIS SESSION</small><b>{resource?.name}</b></div><div><small>QUESTION COUNT</small><b>{questions.length}</b></div><div><small>TOTAL MARKS</small><b>{totalMarks}</b></div><div><small>DIFFICULTY</small><b>{difficulty}</b></div><div><small>DURATION</small><b>{draft.duration} minutes</b></div><div><small>ATTEMPTS</small><b>{draft.attempts}</b></div></div><p><b>{draft.title}</b> — {draft.description || 'No description provided.'}</p><p className="muted">Saving keeps the examination and questions only. The resource file is discarded when you leave this page.</p><div className="button-row"><button className="secondary-button" onClick={() => saveExam('draft')}>Save as draft</button><button className="primary-button" onClick={() => saveExam('published')}>Save and publish</button></div></>}
       {error && <p className="form-error">{error}</p>}
       <div className="workflow-actions">{step > 1 && step < 4 && <button className="secondary-button" onClick={() => setStep((v) => v - 1)}>Back</button>}{step < 4 && <button className="primary-button" onClick={proceed}>Continue</button>}</div>
     </section>
@@ -117,7 +101,7 @@ function ExamsPage({ exams, data, update, navigate, query, setQuery, filter, set
   const close = (exam) => { if (window.confirm(`Close ${exam.title}? Students will no longer be able to join.`)) update((d) => ({ ...d, exams: d.exams.map((x) => x.id === exam.id ? { ...x, status: 'completed', started: false } : x) })) }
   const copyLink = async (code) => { const url = `${location.origin}/student/join?code=${code}`; try { await navigator.clipboard.writeText(url); window.alert('Joining link copied.') } catch { window.prompt('Copy this joining link:', url) } }
   return <><PageTitle title="Exam management" detail="Manage drafts, published exams and completed sessions." actions={<button className="primary-button" onClick={() => navigate('/teacher/create')}><Plus size={16} /> Create exam</button>} /><section className="panel"><div className="toolbar"><label className="search-box"><Search size={16} /><input placeholder="Search exams" value={query} onChange={(e) => setQuery(e.target.value)} /></label><select value={filter} onChange={(e) => setFilter(e.target.value)}><option value="all">All statuses</option>{['draft', 'published', 'active', 'completed'].map((x) => <option key={x}>{x}</option>)}</select></div>
-    {filtered.length ? <div className="exam-list">{filtered.map((e) => { const lecture = data.lectures.find((x) => x.id === e.lectureId); const participants = data.attempts.filter((a) => a.examId === e.id); return <article className="exam-card" key={e.id}><div className="exam-card-main"><span className={`status-tag ${e.status}`}>{e.status}</span><h3>{e.title}</h3><p className="muted">{lecture?.name || 'Lecture unavailable'} · {e.questions.length} questions · {e.duration} min · {participants.length} participants</p><p>{e.description}</p><div className="button-row"><button className="secondary-button" onClick={() => navigate(`/teacher/preview/${e.id}`)}>Review / preview</button>{e.status === 'draft' ? <button className="primary-button" onClick={() => publish(e)}>Publish</button> : <><button className="secondary-button" onClick={() => { if (!e.code) publish(e); else copyLink(e.code) }}>Copy join link</button><button className="secondary-button" onClick={() => navigate(`/teacher/host/${e.id}`)}>Host exam</button></>}{['published', 'active'].includes(e.status) && <button className="text-button danger" onClick={() => close(e)}>Close exam</button>}</div>{e.code && <small>Join code: <b>{e.code}</b> · <Link to={`/teacher/preview/${e.id}`}>QR and details</Link></small>}</div></article> })}</div> : <Empty>No examinations match your search.</Empty>}</section></>
+    {filtered.length ? <div className="exam-list">{filtered.map((e) => { const participants = data.attempts.filter((a) => a.examId === e.id); return <article className="exam-card" key={e.id}><div className="exam-card-main"><span className={`status-tag ${e.status}`}>{e.status}</span><h3>{e.title}</h3><p className="muted">{e.questions.length} questions · {e.duration} min · {participants.length} participants</p><p>{e.description}</p><div className="button-row"><button className="secondary-button" onClick={() => navigate(`/teacher/preview/${e.id}`)}>Review / preview</button>{e.status === 'draft' ? <button className="primary-button" onClick={() => publish(e)}>Publish</button> : <><button className="secondary-button" onClick={() => { if (!e.code) publish(e); else copyLink(e.code) }}>Copy join link</button><button className="secondary-button" onClick={() => navigate(`/teacher/host/${e.id}`)}>Host exam</button></>}{['published', 'active'].includes(e.status) && <button className="text-button danger" onClick={() => close(e)}>Close exam</button>}</div>{e.code && <small>Join code: <b>{e.code}</b> · <Link to={`/teacher/preview/${e.id}`}>QR and details</Link></small>}</div></article> })}</div> : <Empty>No examinations match your search.</Empty>}</section></>
 }
 
 function ExamPreview({ exam, navigate }) {

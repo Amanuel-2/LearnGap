@@ -6,9 +6,8 @@ export const seedData = {
     { id: 'student-demo', name: 'Sam Rivera', email: 'student@learngap.demo', password: 'learn123', role: 'student' },
     { id: 'student-lee', name: 'Jordan Lee', email: 'jordan@learngap.demo', password: 'learn123', role: 'student' },
   ],
-  lectures: [{ id: 'lecture-bio', ownerId: 'teacher-demo', name: 'Introduction to Cell Biology.pdf', type: 'PDF', size: 1240000, date: now, status: 'Ready' }],
   exams: [{
-    id: 'exam-cell', ownerId: 'teacher-demo', title: 'Cell Biology Check-in', description: 'A short review of core cell biology concepts.', lectureId: 'lecture-bio', duration: 20, attempts: 2, status: 'published', code: 'CELL42', startAt: '', endAt: '', instructions: 'Read each question carefully.', createdAt: now, started: false, resultsPublished: true,
+    id: 'exam-cell', ownerId: 'teacher-demo', title: 'Cell Biology Check-in', description: 'A short review of core cell biology concepts.', duration: 20, attempts: 2, status: 'published', code: 'CELL42', startAt: '', endAt: '', instructions: 'Read each question carefully.', createdAt: now, started: false, resultsPublished: true,
     questions: [
       { id: 'q1', type: 'Multiple Choice', text: 'Which organelle produces most of a cell’s usable energy?', options: ['Ribosome', 'Mitochondrion', 'Nucleus', 'Golgi apparatus'], answer: 'Mitochondrion', marks: 2, difficulty: 'Easy', topic: 'Cell structure' },
       { id: 'q2', type: 'True or False', text: 'The cell membrane helps control what enters and leaves a cell.', options: ['True', 'False'], answer: 'True', marks: 1, difficulty: 'Easy', topic: 'Cell structure' },
@@ -25,7 +24,11 @@ export const seedData = {
 export function loadData() {
   try {
     const saved = localStorage.getItem('learngap-demo-data')
-    if (saved) return JSON.parse(saved)
+    if (saved) {
+      const data = JSON.parse(saved)
+      const { lectures, ...examOnlyData } = data
+      return { ...examOnlyData, exams: (examOnlyData.exams || []).map(({ lectureId, ...exam }) => exam) }
+    }
   } catch { /* Restore clean sample data if saved data is unreadable. */ }
   return structuredClone(seedData)
 }

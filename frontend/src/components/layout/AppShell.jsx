@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, BookOpen, ChartNoAxesColumn, ClipboardList, GraduationCap, LayoutDashboard, LogOut, Menu, RotateCcw, Users, X } from 'lucide-react'
+import { Bell, BookOpen, ChartNoAxesColumn, ClipboardList, GraduationCap, LayoutDashboard, LogOut, Menu, RotateCcw, Users } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useApp } from '../../context/AppContext'
 
 const teacherNav = [
-  ['Dashboard', '/teacher', LayoutDashboard], ['Lectures', '/teacher/lectures', BookOpen], ['Create exam', '/teacher/create', ClipboardList], ['Exams', '/teacher/exams', ClipboardList], ['Live hosting', '/teacher/host', GraduationCap], ['Results', '/teacher/results', ChartNoAxesColumn], ['Learning gaps', '/teacher/analysis', ChartNoAxesColumn], ['Students', '/teacher/students', Users],
+  ['Dashboard', '/teacher', LayoutDashboard], ['Create exam', '/teacher/create', ClipboardList], ['Exams', '/teacher/exams', ClipboardList], ['Live hosting', '/teacher/host', GraduationCap], ['Results', '/teacher/results', ChartNoAxesColumn], ['Learning gaps', '/teacher/analysis', ChartNoAxesColumn], ['Students', '/teacher/students', Users],
 ]
 const studentNav = [['Dashboard', '/student', LayoutDashboard], ['Join exam', '/student/join', ClipboardList], ['Waiting room', '/student/waiting', GraduationCap], ['Take exam', '/student/take', ClipboardList], ['Results', '/student/results', ChartNoAxesColumn], ['Learning progress', '/student/progress', ChartNoAxesColumn]]
 
@@ -42,4 +42,3 @@ export function ExamQRCode({ code }) {
   return <div className="qr-card"><QRCodeSVG value={url} size={128} level="M" /><small>Scan to join · Code: <b>{code}</b></small></div>
 }
 
-export function MobileClose({ onClick }) { return <button className="icon-button" onClick={onClick} aria-label="Close"><X size={18} /></button> }

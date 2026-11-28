@@ -19,7 +19,6 @@ function AppRoutes() {
     <Route path="/register" element={<AuthPage mode="register" />} />
     <Route path="/teacher" element={<Guard role="teacher"><AppShell /></Guard>}>
       <Route index element={<WorkspacePage page="teacher-dashboard" />} />
-      <Route path="lectures" element={<WorkspacePage page="lectures" />} />
       <Route path="create" element={<WorkspacePage page="create" />} />
       <Route path="exams" element={<WorkspacePage page="exams" />} />
       <Route path="preview/:examId" element={<WorkspacePage page="preview" />} />
