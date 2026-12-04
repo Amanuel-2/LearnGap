@@ -18,7 +18,7 @@ Open the URL shown by Vite, usually `http://localhost:5173`.
 
 - Teacher: `teacher@learngap.demo` / `learn123`
 - Student: `student@learngap.demo` / `learn123`
-- A sample published examination is available with code `CELL42`.
+- A sample active examination is available with code `CELL42`, so you can join and take it immediately.
 
 You can also register new teacher or student demo accounts. Because the two roles use a shared browser store, switch accounts by logging out and logging in as the other role in the same browser. Data stays in that browser and is not shared across devices or browsers.
 
@@ -28,7 +28,7 @@ You can also register new teacher or student demo accounts. Because the two role
 
 1. Log in as the teacher demo account, or register as a teacher.
 2. Open **Create exam** and select a PDF, PPTX, or DOCX resource up to 20 MB directly in the exam workflow. Confirm its name appears for this session only; it is not written into browser storage.
-3. Set question counts and marks, configure the title, duration, availability, attempts and instructions, then review the configuration. Question generation currently uses the demo question bank and does not extract the selected file's content.
+3. Set question counts and marks, configure the title, duration and attempts, then review the configuration. Question generation currently uses the demo question bank and does not extract the selected file's content.
 4. Save as a draft and open **Exams**. Review the draft, edit its questions and metadata, regenerate a question, add a manual question, and save the review.
 5. Publish the exam. Its join code and QR code appear in the preview. Copy the join link from the exam list.
 6. Publish the exam, log out, and log in as the student in the same browser. Join with its code. Log out and back in as the teacher to see the participant in **Live hosting** and start the exam.
@@ -40,7 +40,7 @@ You can also register new teacher or student demo accounts. Because the two role
 
 1. Log in as the student demo account, or register as a student.
 2. Join the sample examination with code `CELL42` (the teacher must start an exam before its waiting-room start action becomes available).
-3. Use **Waiting room** until the teacher starts the exam. Then choose **Enter examination**.
+3. Enter the examination code under **Join exam**. After joining, the waiting room appears there until the teacher starts the exam.
 4. Navigate questions, save answers, mark for review, refresh to confirm answers and remaining time persist, and submit.
 5. Open **Results** after the teacher ends the exam and publishes results. Open **Learning progress** for topic strengths and suggested review areas.
 

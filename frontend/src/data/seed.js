@@ -7,7 +7,7 @@ export const seedData = {
     { id: 'student-lee', name: 'Jordan Lee', email: 'jordan@learngap.demo', password: 'learn123', role: 'student' },
   ],
   exams: [{
-    id: 'exam-cell', ownerId: 'teacher-demo', title: 'Cell Biology Check-in', description: 'A short review of core cell biology concepts.', duration: 20, attempts: 2, status: 'published', code: 'CELL42', startAt: '', endAt: '', instructions: 'Read each question carefully.', createdAt: now, started: false, resultsPublished: true,
+    id: 'exam-cell', ownerId: 'teacher-demo', title: 'Cell Biology Check-in', description: 'A short review of core cell biology concepts.', duration: 20, attempts: 2, status: 'active', code: 'CELL42', createdAt: now, started: true, startTime: now, resultsPublished: true,
     questions: [
       { id: 'q1', type: 'Multiple Choice', text: 'Which organelle produces most of a cell’s usable energy?', options: ['Ribosome', 'Mitochondrion', 'Nucleus', 'Golgi apparatus'], answer: 'Mitochondrion', marks: 2, difficulty: 'Easy', topic: 'Cell structure' },
       { id: 'q2', type: 'True or False', text: 'The cell membrane helps control what enters and leaves a cell.', options: ['True', 'False'], answer: 'True', marks: 1, difficulty: 'Easy', topic: 'Cell structure' },
@@ -27,7 +27,11 @@ export function loadData() {
     if (saved) {
       const data = JSON.parse(saved)
       const { lectures, ...examOnlyData } = data
-      return { ...examOnlyData, exams: (examOnlyData.exams || []).map(({ lectureId, ...exam }) => exam) }
+      return { ...examOnlyData, exams: (examOnlyData.exams || []).map(({ lectureId, startAt, endAt, instructions, ...exam }) => (
+        exam.id === 'exam-cell' && exam.status === 'published' && !exam.started
+          ? { ...exam, status: 'active', started: true, startTime: now }
+          : exam
+      )) }
     }
   } catch { /* Restore clean sample data if saved data is unreadable. */ }
   return structuredClone(seedData)
